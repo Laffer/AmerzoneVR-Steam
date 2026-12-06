@@ -1,0 +1,70 @@
+# AmerzoneVR
+
+A Windows OpenXR mod for **Amerzone - The Explorer's Legacy** (2025 remake). Both eyes render through the game's HDRP renderer in the same game frame, with headset tracking and independent eye projections.
+
+- Native headset resolution, corrected stereo shadows, native zoom and interaction UI depth.
+- Free walking with WASD or a gamepad's left stick, including a choice of headset or game forward.
+- A VR settings panel with 65 controls, individual graphics settings, optional body hiding and mouse/stick pitch locking.
+- FPS, frame interval and separate CPU/GPU render times while the settings panel is open.
+- Optional DLSS presets, fog removal and rendering optimizations.
+
+## Download and start
+
+1. Download **AmerzoneVR-0.1.0-win64.zip** from [Releases](https://github.com/farmerarmor/AmerzoneVR/releases) and extract the complete folder to a writable location. Allow about 2 GB free space.
+2. Connect your headset and start its OpenXR runtime. Install the [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) if needed.
+3. Close Amerzone. Run **Launch Amerzone VR.cmd** and enter the path to `Amerzone.exe` or the game folder. You can also drag the executable onto the script.
+4. First-time setup downloads a portable helper and generates walking data from your installed game. This needs internet access and can take several minutes. Completed chapters are retained if setup is interrupted. Later launches reuse the data.
+5. Wait for the mod to load, then load your save. Press **F2** while looking forward to recenter.
+
+The mod runs from its extracted folder. Game binaries and game meshes are not included in the download. Setup reads your game and writes its data/settings beside the mod. Ordinary desktop play still uses your usual game-library launch.
+
+Compatibility is limited to the tested **GOG x64 build**, Direct3D11 and Windows x64. Oculus OpenXR was tested. The launcher checks the executable, UnityPlayer, GameAssembly and IL2CPP metadata before loading. The supported game executable SHA-256 is `FB2540CE79AC9114CD89A46E69A79E3FCA6618B23C1A3BD3706397332F50350D`.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| F2 | Recenter the headset |
+| F3 | Toggle the game's desktop view on a virtual screen |
+| Home | Open/close VR settings |
+| Arrows / D-pad | Select a setting and change its draft value |
+| Tab / gamepad shoulders | Change settings category |
+| Enter / A | Apply and save settings |
+| Esc / B | Close settings and discard draft edits |
+| R, while settings are open | Restore default graphics choices in the draft |
+| WASD / left stick | Free walking |
+| Shift, while walking | Sprint |
+| Hold Ctrl, while walking | Temporarily pass through blocking collision at the current height |
+| F9 | Return to the authored camera node |
+| F6 | Cycle DLSS Off, Quality, Balanced, Performance, Ultra Performance |
+
+Use the game's normal mouse/keyboard or gamepad controls for interactions and zoom. Free walking starts ON and is toggled under **Home > Walking > Free walking**; plain F8 no longer changes it. Walking direction is also under Walking. **VR rendering** contains body hiding and pitch lock. Pitch lock preserves horizontal turning and lets vertical input move the interaction cursor.
+
+## Settings and performance
+
+The panel exposes the game's individual Low/Medium/High graphics differences, reflections, ambient occlusion, fog, post effects and VR options. Enter/A applies and saves; closing without applying discards edits. A setting displays Unavailable if its exact native binding cannot be verified.
+
+Fresh installs create `AmerzoneVR.ini` from `AmerzoneVR.default.ini`. Existing settings are preserved. DLSS starts OFF; on some hardware/scenes its reconstruction cost outweighs the reduced scene rendering. NVIDIA RTX hardware is required for DLSS.
+
+Depth of field and the other listed post effects, decals and the selected 2D fog/mist family are disabled initially. They remain optional through the panel or INI. Retained eye history and the accepted CPU reuse features start ON. These optimizations can have visual tradeoffs in some scenes; choose the appearance you prefer.
+
+The panel's CPU value covers the main-thread render calls after XR waiting. GPU timing covers native rendering and delivery copies before presentation. FPS counts submitted app frames. These are app-render measurements with different boundaries from ODT/compositor timings.
+
+## Limits and removal
+
+This is an early release. Some walking paths can still snag or lack useful surfaces; held Ctrl provides a momentary bypass, and F9 returns to the authored node. Authored interactions and area transitions can still have edge cases. Turning-related frame dips are not fully resolved.
+
+For updates, extract the new ZIP over the mod folder while the game is closed; the package provides a default template rather than overwriting your personal INI. Setup reuses matching walking files. To remove the mod, close the game and delete the extracted mod folder.
+
+## Build from source
+
+Use Visual Studio 2022 with Desktop development with C++, a Windows SDK and CMake 3.24 or newer. Obtain the pinned OpenXR-SDK and NVIDIA DLSS SDK described in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DOPENXR_SDK_SOURCE="C:/SDKs/OpenXR-SDK" -DAMERZONEVR_DLSS_SDK_DIR="C:/SDKs/DLSS"
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+python scripts/package.py --binary-dir build/bin/Release
+```
+
+The source build includes 27 CPU tests. Optional local D3D11 panel/timestamp fixtures are separate targets. The release uses the headset-tested runtime; compiled code and initialized data from 33 mod/launcher/MinHook objects were checked against the clean source build. Only its embedded debug-symbol filename was shortened for distribution. No debug symbols, captures, personal settings or extracted game data are published.

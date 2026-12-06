@@ -1,0 +1,40 @@
+#pragma once
+#include <array>
+namespace graphics72 {
+struct AssetOption {const char* path;const char* label;int group,count;float values[3][4];};
+inline constexpr std::array<AssetOption,33> AssetOptions{{
+{"m_DefaultMaterialQualityLevel","Material quality",0,1,{{1.0f},{2.0f},{4.0f}}},
+{"m_RenderPipelineSettings.lodBias.m_Values","LOD bias tiers",0,3,{{1.0f,1.0f,1.0f},{1.0f,1.0f,1.0f},{2.0f,2.0f,2.0f}}},
+{"m_RenderPipelineSettings.maximumLODLevel.m_Values","Maximum LOD tiers",0,3,{{1.0f,1.0f,1.0f},{1.0f,0.0f,0.0f},{0.0f,0.0f,0.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.areaLightShadowAtlas.shadowAtlasResolution","Area shadow atlas",1,1,{{1024.0f},{2048.0f},{4096.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.cachedAreaLightShadowAtlas","Cached area shadow atlas",1,1,{{1024.0f},{2048.0f},{4096.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.cachedPunctualLightShadowAtlas","Cached point/spot atlas",1,1,{{2048.0f},{2048.0f},{4096.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.maxAreaShadowMapResolution","Area shadow cap",1,1,{{1024.0f},{2048.0f},{2048.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.maxDirectionalShadowMapResolution","Directional shadow cap",1,1,{{1024.0f},{2048.0f},{2048.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.maxPunctualShadowMapResolution","Point/spot shadow cap",1,1,{{1024.0f},{2048.0f},{2048.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.maxShadowRequests","Shadow request limit",1,1,{{64.0f},{64.0f},{128.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.punctualLightShadowAtlas.shadowAtlasResolution","Point/spot shadow atlas",1,1,{{2048.0f},{2048.0f},{4096.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.shadowFilteringQuality","Shadow filtering",1,1,{{0.0f},{1.0f},{1.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.shadowResolutionArea.m_Values","Area shadow tiers",1,4,{{128.0f,256.0f,512.0f,1024.0f},{256.0f,512.0f,1024.0f,2048.0f},{256.0f,512.0f,1024.0f,2048.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.shadowResolutionDirectional.m_Values","Directional shadow tiers",1,4,{{128.0f,256.0f,512.0f,1024.0f},{256.0f,512.0f,1024.0f,2048.0f},{256.0f,512.0f,1024.0f,2048.0f}}},
+{"m_RenderPipelineSettings.hdShadowInitParams.shadowResolutionPunctual.m_Values","Point/spot shadow tiers",1,4,{{128.0f,256.0f,512.0f,1024.0f},{256.0f,512.0f,1024.0f,2048.0f},{256.0f,512.0f,1024.0f,2048.0f}}},
+{"m_RenderPipelineSettings.lightSettings.useContactShadow.m_Values","Contact shadows",1,3,{{0.0f,0.0f,0.0f},{0.0f,0.0f,0.0f},{1.0f,1.0f,1.0f}}},
+{"m_RenderPipelineSettings.lightingQualitySettings.ContactShadowSampleCount","Contact shadow samples",1,3,{{4.0f,6.0f,10.0f},{4.0f,8.0f,12.0f},{6.0f,10.0f,16.0f}}},
+{"m_RenderPipelineSettings.colorBufferFormat","HDR colour precision",2,1,{{74.0f},{48.0f},{48.0f}}},
+{"m_RenderPipelineSettings.lightLoopSettings.maxAreaLightsOnScreen","Area light limit",2,1,{{16.0f},{64.0f},{64.0f}}},
+{"m_RenderPipelineSettings.lightLoopSettings.maxDirectionalLightsOnScreen","Directional light limit",2,1,{{8.0f},{16.0f},{16.0f}}},
+{"m_RenderPipelineSettings.lightLoopSettings.maxPunctualLightsOnScreen","Point/spot light limit",2,1,{{128.0f},{512.0f},{512.0f}}},
+{"m_RenderPipelineSettings.sssSampleBudget.m_Values","Subsurface sample budget",2,3,{{20.0f,40.0f,80.0f},{10.0f,20.0f,40.0f},{20.0f,40.0f,80.0f}}},
+{"m_RenderPipelineSettings.supportSubsurfaceScattering","Subsurface scattering",2,1,{{0.0f},{0.0f},{1.0f}}},
+{"m_RenderPipelineSettings.lightLoopSettings.planarReflectionAtlasSize","Planar reflection atlas",3,1,{{512.0f},{1024.0f},{2048.0f}}},
+{"m_RenderPipelineSettings.lightLoopSettings.skyReflectionSize","Sky reflection resolution",3,1,{{256.0f},{512.0f},{512.0f}}},
+{"m_RenderPipelineSettings.lightingQualitySettings.SSRMaxRaySteps","Reflection ray steps",3,3,{{8.0f,16.0f,32.0f},{12.0f,24.0f,48.0f},{16.0f,32.0f,64.0f}}},
+{"m_RenderPipelineSettings.planarReflectionResolution.m_Values","Planar reflection resolution",3,3,{{256.0f,512.0f,1024.0f},{256.0f,1024.0f,1024.0f},{256.0f,1024.0f,2048.0f}}},
+{"m_RenderPipelineSettings.lightingQualitySettings.AOBilateralUpsample","AO bilateral upscale",4,3,{{0.0f,0.0f,0.0f},{0.0f,0.0f,1.0f},{0.0f,1.0f,1.0f}}},
+{"m_RenderPipelineSettings.lightingQualitySettings.AODirectionCount","AO ray directions",4,3,{{1.0f,1.0f,2.0f},{1.0f,2.0f,2.0f},{1.0f,2.0f,4.0f}}},
+{"m_RenderPipelineSettings.lightingQualitySettings.AOFullRes","AO full resolution",4,3,{{0.0f,0.0f,0.0f},{0.0f,0.0f,0.0f},{0.0f,0.0f,1.0f}}},
+{"m_RenderPipelineSettings.lightingQualitySettings.AOMaximumRadiusPixels","AO radius in pixels",4,3,{{24.0f,32.0f,32.0f},{32.0f,32.0f,40.0f},{32.0f,40.0f,80.0f}}},
+{"m_RenderPipelineSettings.lightingQualitySettings.AOStepCount","AO ray steps",4,3,{{3.0f,4.0f,6.0f},{4.0f,6.0f,6.0f},{4.0f,6.0f,16.0f}}},
+{"m_RenderPipelineSettings.lightingQualitySettings.Fog_Budget","Volumetric fog budget",5,3,{{0.125f,0.25f,0.5f},{0.165999994f,0.333000004f,0.666000009f},{0.25f,0.5f,0.75f}}},
+}};
+}

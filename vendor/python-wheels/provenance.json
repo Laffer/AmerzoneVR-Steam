@@ -1,0 +1,10 @@
+{
+  "package": "tpk_ar",
+  "version": "0.2.4",
+  "source": "https://pypi.org/project/tpk-ar/0.2.4/",
+  "source_sha256": "d64897e5a0bcddd58e8a7d4dd922f372da984a0f98bc3b460ec869aab906ee78",
+  "wheel_sha256": "d2009f622a935a67f4b2fe4a9a541746aff4020e4f32c35f33a7307e3ece3d92",
+  "original_source_unchanged": true,
+  "license": "MIT",
+  "build_command": "python -m pip wheel --no-deps tpk_ar-0.2.4.tar.gz"
+}
