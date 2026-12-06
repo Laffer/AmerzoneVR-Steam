@@ -2,11 +2,19 @@
 from pathlib import Path
 import argparse, hashlib, json, struct, subprocess, sys
 
-GAME_FILES={
-    'Amerzone.exe':'FB2540CE79AC9114CD89A46E69A79E3FCA6618B23C1A3BD3706397332F50350D',
-    'UnityPlayer.dll':'ADBBA26D38AC71482F5D71DAB1E5DA8751776CC0CF825CD87608A5C179CF4B53',
-    'GameAssembly.dll':'6272F96D782CC1E77ACBE13F965E7285173847999FFF58FE94206227C8A9633E',
-    'Amerzone_Data/il2cpp_data/Metadata/global-metadata.dat':'B1879663895E2D36CAEF911841FA50D5652A8382622ECDB0CE0F93ADA164A1B1',
+GAME_BUILDS={
+    'GOG x64':{
+        'Amerzone.exe':'FB2540CE79AC9114CD89A46E69A79E3FCA6618B23C1A3BD3706397332F50350D',
+        'UnityPlayer.dll':'ADBBA26D38AC71482F5D71DAB1E5DA8751776CC0CF825CD87608A5C179CF4B53',
+        'GameAssembly.dll':'6272F96D782CC1E77ACBE13F965E7285173847999FFF58FE94206227C8A9633E',
+        'Amerzone_Data/il2cpp_data/Metadata/global-metadata.dat':'B1879663895E2D36CAEF911841FA50D5652A8382622ECDB0CE0F93ADA164A1B1',
+    },
+    'Steam x64':{
+        'Amerzone.exe':'FB2540CE79AC9114CD89A46E69A79E3FCA6618B23C1A3BD3706397332F50350D',
+        'UnityPlayer.dll':'ADBBA26D38AC71482F5D71DAB1E5DA8751776CC0CF825CD87608A5C179CF4B53',
+        'GameAssembly.dll':'8E9068FE58564314DA5E30E727420BB6C7457A3B284962E7FA0A2DC17D3914CB',
+        'Amerzone_Data/il2cpp_data/Metadata/global-metadata.dat':'21009A6CB7B1B35B2427C491488398BB72A71869800630D406E95E342766BDFF',
+    },
 }
 def sha(path):
     digest=hashlib.sha256()
@@ -26,8 +34,13 @@ def main():
     parser.add_argument('--check-only',action='store_true')
     args=parser.parse_args();game=args.game.resolve();game=game.parent if game.is_file() else game
     output=args.output.resolve();scripts=Path(__file__).resolve().parent
-    for name,expected in GAME_FILES.items():
-        if not (game/name).is_file() or sha(game/name)!=expected:raise ValueError('Unsupported or modified game file: '+name)
+    actual={name:sha(game/name) for name in next(iter(GAME_BUILDS.values())) if (game/name).is_file()}
+    build=next((name for name,files in GAME_BUILDS.items() if all(actual.get(file)==digest for file,digest in files.items())),None)
+    if build is None:
+        missing=next((name for name in next(iter(GAME_BUILDS.values())) if name not in actual),None)
+        if missing:raise ValueError('Required game file is missing: '+missing)
+        raise ValueError('Unsupported or modified Amerzone build. Detected hashes: '+json.dumps(actual,sort_keys=True))
+    print('Detected '+build+'.',flush=True)
     expected=json.loads((scripts/'walking-hashes.json').read_text())
     pending=[name for name,digest in expected.items() if not valid(output/name,digest)]
     if args.check_only:
@@ -57,3 +70,4 @@ def main():
 if __name__=='__main__':
     try:sys.exit(main())
     except Exception as error:print('Walking setup failed: '+str(error),file=sys.stderr);sys.exit(1)
+

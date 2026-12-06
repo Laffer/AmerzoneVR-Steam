@@ -22,7 +22,7 @@ Compatibility is limited to the tested **GOG x64 build**, Direct3D11 and Windows
 
 ### Steam build status
 
-A Steam installation was checked against the GOG build. `Amerzone.exe` and `UnityPlayer.dll` match, but `GameAssembly.dll` and `Amerzone_Data/il2cpp_data/Metadata/global-metadata.dat` differ. The Steam hashes observed were `8E9068FE58564314DA5E30E727420BB6C7457A3B284962E7FA0A2DC17D3914CB` and `21009A6CB7B1B35B2427C491488398BB72A71869800630D406E95E342766BDFF`, respectively. The Steam build is **not supported yet**: its native function addresses, layouts and hooks must be revalidated against this build before it can be allowed through the launcher.
+Steam and GOG are fingerprinted as separate builds by the launcher and walking-data setup. The Steam build shares the GOG `Amerzone.exe` and `UnityPlayer.dll`, but has different `GameAssembly.dll` and `Amerzone_Data/il2cpp_data/Metadata/global-metadata.dat` hashes: `8E9068FE58564314DA5E30E727420BB6C7457A3B284962E7FA0A2DC17D3914CB` and `21009A6CB7B1B35B2427C491488398BB72A71869800630D406E95E342766BDFF`. The Steam port is **experimental and not runtime-validated**. Native bindings use runtime signature and layout guards; a Steam-specific hook is available only if those checks pass. Confirm stereo rendering, interaction, walking and transitions in game before treating this build as supported.
 
 ## Controls
 
@@ -72,3 +72,4 @@ python scripts/package.py --binary-dir build/bin/Release
 ```
 
 The source build includes 27 CPU tests. Optional local D3D11 panel/timestamp fixtures are separate targets. The release uses the headset-tested runtime; compiled code and initialized data from 33 mod/launcher/MinHook objects were checked against the clean source build. Only its embedded debug-symbol filename was shortened for distribution. No debug symbols, captures, personal settings or extracted game data are published.
+

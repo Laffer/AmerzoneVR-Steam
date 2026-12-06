@@ -4,6 +4,7 @@
 #include <bcrypt.h>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 #include <cstdio>
@@ -18,9 +19,22 @@ static std::string Hash(const std::filesystem::path& file){
     }BCryptCloseAlgorithmProvider(algorithm,0);return result;
 }
 static bool Supported(const std::filesystem::path& folder){
-    struct File {const wchar_t* name;const char* hash;};
-    const File files[]={{L"Amerzone.exe","FB2540CE79AC9114CD89A46E69A79E3FCA6618B23C1A3BD3706397332F50350D"},{L"UnityPlayer.dll","ADBBA26D38AC71482F5D71DAB1E5DA8751776CC0CF825CD87608A5C179CF4B53"},{L"GameAssembly.dll","6272F96D782CC1E77ACBE13F965E7285173847999FFF58FE94206227C8A9633E"},{L"Amerzone_Data\\il2cpp_data\\Metadata\\global-metadata.dat","B1879663895E2D36CAEF911841FA50D5652A8382622ECDB0CE0F93ADA164A1B1"}};
-    for(auto& f:files)if(Hash(folder/f.name)!=f.hash){fwprintf(stderr,L"Unsupported or modified game file: %ls\n",f.name);return false;}return true;
+    struct File {const wchar_t* name;};
+    const File files[]={{L"Amerzone.exe"},{L"UnityPlayer.dll"},{L"GameAssembly.dll"},{L"Amerzone_Data\\il2cpp_data\\Metadata\\global-metadata.dat"}};
+    struct Build {const wchar_t* name;const char* hashes[4];};
+    const Build builds[]={
+        {L"GOG x64",{"FB2540CE79AC9114CD89A46E69A79E3FCA6618B23C1A3BD3706397332F50350D","ADBBA26D38AC71482F5D71DAB1E5DA8751776CC0CF825CD87608A5C179CF4B53","6272F96D782CC1E77ACBE13F965E7285173847999FFF58FE94206227C8A9633E","B1879663895E2D36CAEF911841FA50D5652A8382622ECDB0CE0F93ADA164A1B1"}},
+        {L"Steam x64",{"FB2540CE79AC9114CD89A46E69A79E3FCA6618B23C1A3BD3706397332F50350D","ADBBA26D38AC71482F5D71DAB1E5DA8751776CC0CF825CD87608A5C179CF4B53","8E9068FE58564314DA5E30E727420BB6C7457A3B284962E7FA0A2DC17D3914CB","21009A6CB7B1B35B2427C491488398BB72A71869800630D406E95E342766BDFF"}}
+    };
+    std::string actual[std::size(files)];
+    for(size_t i=0;i<std::size(files);++i)actual[i]=Hash(folder/files[i].name);
+    for(const auto& build:builds){
+        bool matches=true;for(size_t i=0;i<std::size(files);++i)matches=matches&&actual[i]==build.hashes[i];
+        if(matches){fwprintf(stdout,L"Detected supported game build: %ls\n",build.name);return true;}
+    }
+    fwprintf(stderr,L"Unsupported or modified Amerzone build. Observed file hashes:\n");
+    for(size_t i=0;i<std::size(files);++i)fwprintf(stderr,L"  %ls: %hs\n",files[i].name,actual[i].c_str());
+    return false;
 }
 static bool Probe(const std::filesystem::path& output){
     WNDCLASSW wc{};wc.lpfnWndProc=DefWindowProcW;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"AmerzoneVRProbe";RegisterClassW(&wc);
@@ -63,3 +77,4 @@ int wmain(int argc,wchar_t** argv){
     if(loaded&&!attach){printf("Keeping the game session alive. Close Amerzone normally when finished.\n");fflush(stdout);WaitForSingleObject(process.hProcess,INFINITE);DWORD exitCode{};GetExitCodeProcess(process.hProcess,&exitCode);printf("Amerzone exit code=%lu\n",exitCode);}
     if(process.hThread)CloseHandle(process.hThread);CloseHandle(process.hProcess);return loaded?0:7;
 }
+
