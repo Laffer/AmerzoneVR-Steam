@@ -20,6 +20,10 @@ The mod runs from its extracted folder. Game binaries and game meshes are not in
 
 Compatibility is limited to the tested **GOG x64 build**, Direct3D11 and Windows x64. Oculus OpenXR was tested. The launcher checks the executable, UnityPlayer, GameAssembly and IL2CPP metadata before loading. The supported game executable SHA-256 is `FB2540CE79AC9114CD89A46E69A79E3FCA6618B23C1A3BD3706397332F50350D`.
 
+### Steam build status
+
+A Steam installation was checked against the GOG build. `Amerzone.exe` and `UnityPlayer.dll` match, but `GameAssembly.dll` and `Amerzone_Data/il2cpp_data/Metadata/global-metadata.dat` differ. The Steam hashes observed were `8E9068FE58564314DA5E30E727420BB6C7457A3B284962E7FA0A2DC17D3914CB` and `21009A6CB7B1B35B2427C491488398BB72A71869800630D406E95E342766BDFF`, respectively. The Steam build is **not supported yet**: its native function addresses, layouts and hooks must be revalidated against this build before it can be allowed through the launcher.
+
 ## Controls
 
 | Input | Action |
