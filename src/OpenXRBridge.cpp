@@ -13,6 +13,7 @@
 #include "MenuStats.h"
 #include <MinHook.h>
 #include <d3d11_4.h>
+#include <dxgi1_2.h>
 #include <wrl/client.h>
 #include <atomic>
 #include <algorithm>
@@ -38,6 +39,7 @@ ComPtr<ID3D11Texture2D> source[2],uiSource;
 ComPtr<ID3D11Device> device;ComPtr<ID3D11DeviceContext> context;
 HANDLE frameDone=CreateEventW(nullptr,TRUE,TRUE,nullptr);
 HRESULT (STDMETHODCALLTYPE* originalPresent)(IDXGISwapChain*,UINT,UINT);
+HRESULT (STDMETHODCALLTYPE* originalPresent1)(IDXGISwapChain1*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
 bool stopping{},terminal{},compositorFlip{},flipY=true,uiFlip=true,uiEnabled=true,flipReady{},anchorValid{};
 uint64_t anchorSeen{},freshPairs{},lastReport{};
 uint32_t uiWidth{},uiHeight{},menuWidth{},menuHeight{};
@@ -153,9 +155,10 @@ void Anchor(){
     if(anchorValid&&anchorSeen==anchorGeneration.load())return;auto a=pending.views[0].pose.position,b=pending.views[1].pose.position;auto r=pending.views[0].pose.orientation;auto q=Yaw({r.x,r.y,r.z,r.w});auto offset=Rotate(q,{0,0,-1.5f});
     anchor.position={(a.x+b.x)*.5f+offset.x,(a.y+b.y)*.5f+offset.y,(a.z+b.z)*.5f+offset.z};anchor.orientation={q.x,q.y,q.z,q.w};anchorSeen=anchorGeneration.load();anchorValid=true;
 }
-HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swap,UINT sync,UINT flags){
-    if(flags&DXGI_PRESENT_TEST)return originalPresent(swap,sync,flags);
-    DXGI_SWAP_CHAIN_DESC swapDesc{};if(FAILED(swap->GetDesc(&swapDesc)))return originalPresent(swap,sync,flags);DWORD pid{};GetWindowThreadProcessId(swapDesc.OutputWindow,&pid);if(pid!=GetCurrentProcessId())return originalPresent(swap,sync,flags);
+template<class Original> HRESULT PresentCore(IDXGISwapChain* swap,UINT sync,UINT flags,const char* api,Original&& original){
+    if(flags&DXGI_PRESENT_TEST)return original(swap,sync,flags);
+    static std::atomic<bool> callbackLogged{},foreignLogged{},descriptionLogged{};if(!callbackLogged.exchange(true))Log("DXGI %s callback entered swap=%p",api,swap);
+    DXGI_SWAP_CHAIN_DESC swapDesc{};if(FAILED(swap->GetDesc(&swapDesc))){if(!descriptionLogged.exchange(true))Log("DXGI %s GetDesc failed",api);return original(swap,sync,flags);}DWORD pid{};GetWindowThreadProcessId(swapDesc.OutputWindow,&pid);if(pid!=GetCurrentProcessId()){if(!foreignLogged.exchange(true))Log("DXGI %s output window belongs to pid=%lu, game pid=%lu",api,pid,GetCurrentProcessId());return original(swap,sync,flags);}
     static uint64_t retryAt{};if(!ready&&!terminal&&GetTickCount64()>=retryAt){retryAt=GetTickCount64()+5000;if(!Initialize(swap))ResetStartup();}
     if(instance)Poll();
     bool hasPlan=planOpen.load(std::memory_order_acquire);
@@ -202,15 +205,20 @@ HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swap,UINT sync,UINT flags){
     }
     if(hasPlan){planOpen.store(false,std::memory_order_release);SetEvent(frameDone);}
     if(tracePair)frametrace::Mark(tracePair,frametrace::Stage::PresentBegin);
-    auto presentResult=originalPresent(swap,ready?0:sync,flags);
+    auto presentResult=original(swap,ready?0:sync,flags);
     if(tracePair)frametrace::Mark(tracePair,frametrace::Stage::PresentDone);
     return presentResult;
 }
+HRESULT STDMETHODCALLTYPE Present(IDXGISwapChain* swap,UINT sync,UINT flags){return PresentCore(swap,sync,flags,"Present",[](IDXGISwapChain* chain,UINT interval,UINT options){return originalPresent(chain,interval,options);});}
+HRESULT STDMETHODCALLTYPE Present1(IDXGISwapChain1* swap,UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* parameters){return PresentCore(swap,sync,flags,"Present1",[=](IDXGISwapChain* chain,UINT interval,UINT options){return originalPresent1(static_cast<IDXGISwapChain1*>(chain),interval,options,parameters);});}
 } // namespace
 bool InstallPresentHook(){
-    std::ifstream input(modulePath.parent_path()/L"AmerzoneVR.present");uintptr_t rva{};uint32_t timestamp{},size{};input>>std::hex>>rva>>timestamp>>size;auto dxgi=GetModuleHandleW(L"dxgi.dll");if(!input||!dxgi)return false;
-    auto dos=(IMAGE_DOS_HEADER*)dxgi;auto nt=(IMAGE_NT_HEADERS*)((char*)dxgi+dos->e_lfanew);if(timestamp!=nt->FileHeader.TimeDateStamp||size!=nt->OptionalHeader.SizeOfImage||rva>=size)return false;
-    auto target=(char*)dxgi+rva;auto result=MH_CreateHook(target,&Present,(void**)&originalPresent);auto enabled=result==MH_OK?MH_EnableHook(target):result;Log("Present hook create=%d enable=%d RVA=%zx",result,enabled,rva);return result==MH_OK&&enabled==MH_OK;
+    std::ifstream input(modulePath.parent_path()/L"AmerzoneVR.present");uintptr_t rva{},rva1{};uint32_t timestamp{},size{};input>>std::hex>>rva>>rva1>>timestamp>>size;auto dxgi=GetModuleHandleW(L"dxgi.dll");if(!input||!dxgi)return false;
+    auto dos=(IMAGE_DOS_HEADER*)dxgi;auto nt=(IMAGE_NT_HEADERS*)((char*)dxgi+dos->e_lfanew);if(timestamp!=nt->FileHeader.TimeDateStamp||size!=nt->OptionalHeader.SizeOfImage||rva>=size||(rva1&&rva1>=size))return false;
+    auto target=(char*)dxgi+rva;auto result=MH_CreateHook(target,&Present,(void**)&originalPresent);auto enabled=result==MH_OK?MH_EnableHook(target):result;
+    MH_STATUS create1=MH_ERROR_NOT_CREATED,enable1=MH_ERROR_NOT_CREATED;if(rva1&&rva1!=rva){auto target1=(char*)dxgi+rva1;create1=MH_CreateHook(target1,&Present1,(void**)&originalPresent1);if(create1==MH_OK)enable1=MH_EnableHook(target1);}
+    const bool presentOK=result==MH_OK&&enabled==MH_OK,present1OK=create1==MH_OK&&enable1==MH_OK;
+    Log("DXGI hooks Present=%d/%d RVA=%zx Present1=%d/%d RVA=%zx",result,enabled,rva,create1,enable1,rva1);return presentOK||present1OK;
 }
 bool Begin(Frame& frame){
     if(!ready.load(std::memory_order_acquire)||!running.load()||WaitForSingleObject(frameDone,1000)!=WAIT_OBJECT_0)return false;
