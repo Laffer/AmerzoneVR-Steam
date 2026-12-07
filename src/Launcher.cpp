@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <tlhelp32.h>
+#include <shellapi.h>
 #include <d3d11.h>
 #include <bcrypt.h>
 #include <filesystem>
@@ -53,6 +54,18 @@ static bool Inject(HANDLE process,const std::filesystem::path& dll){
     auto thread=CreateRemoteThread(process,nullptr,0,(LPTHREAD_START_ROUTINE)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"LoadLibraryW"),remote,0,nullptr);if(!thread){VirtualFreeEx(process,remote,0,MEM_RELEASE);return false;}
     DWORD wait=WaitForSingleObject(thread,30000),code{};if(wait==WAIT_OBJECT_0){GetExitCodeThread(thread,&code);VirtualFreeEx(process,remote,0,MEM_RELEASE);}CloseHandle(thread);return wait==WAIT_OBJECT_0&&code;
 }
+static DWORD FindGameProcess(const std::filesystem::path& game){
+    auto snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);if(snapshot==INVALID_HANDLE_VALUE)return 0;
+    PROCESSENTRY32W entry{sizeof(entry)};DWORD found=0;
+    if(Process32FirstW(snapshot,&entry))do{
+        if(_wcsicmp(entry.szExeFile,game.filename().c_str()))continue;
+        auto process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,entry.th32ProcessID);if(!process)continue;
+        wchar_t path[32768];DWORD length=32768;
+        if(QueryFullProcessImageNameW(process,0,path,&length)&&!_wcsicmp(path,game.c_str()))found=entry.th32ProcessID;
+        CloseHandle(process);if(found)break;
+    }while(Process32NextW(snapshot,&entry));
+    CloseHandle(snapshot);return found;
+}
 int wmain(int argc,wchar_t** argv){
     if(argc<3){fwprintf(stderr,L"Usage: AmerzoneVRLauncher <Amerzone.exe> <AmerzoneVR.dll> [game arguments]\n");return 2;}
     auto game=std::filesystem::absolute(argv[1]),dll=std::filesystem::absolute(argv[2]);
@@ -64,7 +77,24 @@ int wmain(int argc,wchar_t** argv){
     STARTUPINFOW startup{sizeof(startup)};PROCESS_INFORMATION process{};
     if(attach){process.dwProcessId=wcstoul(argv[4],nullptr,10);process.hProcess=OpenProcess(PROCESS_CREATE_THREAD|PROCESS_QUERY_INFORMATION|PROCESS_VM_OPERATION|PROCESS_VM_READ|PROCESS_VM_WRITE|SYNCHRONIZE,FALSE,process.dwProcessId);if(!process.hProcess)return 8;
         wchar_t path[32768];DWORD length=32768;if(!QueryFullProcessImageNameW(process.hProcess,0,path,&length)||_wcsicmp(path,game.c_str())){fprintf(stderr,"Attach process path mismatch\n");CloseHandle(process.hProcess);return 9;}}
-    else if(!CreateProcessW(game.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,game.parent_path().c_str(),&startup,&process)){fprintf(stderr,"Game launch failed %lu\n",GetLastError());return 6;}
+    else {
+        wchar_t steamPath[32768];DWORD steamLength=32768;
+        if(RegGetValueW(HKEY_CURRENT_USER,L"Software\\Valve\\Steam",L"SteamExe",RRF_RT_REG_SZ,nullptr,steamPath,&steamLength)!=ERROR_SUCCESS){
+            if(RegGetValueW(HKEY_CURRENT_USER,L"Software\\Valve\\Steam",L"SteamPath",RRF_RT_REG_SZ,nullptr,steamPath,&steamLength)!=ERROR_SUCCESS){fprintf(stderr,"Steam installation was not found\n");return 6;}
+            std::filesystem::path path(steamPath);path/=L"steam.exe";wcscpy_s(steamPath,path.c_str());
+        }
+        std::wstring params=L"-applaunch 2429190";for(int i=3;i<argc;++i)params+=L" \""+std::wstring(argv[i])+L"\"";
+        SHELLEXECUTEINFOW launch{sizeof(launch)};launch.fMask=SEE_MASK_NOCLOSEPROCESS;launch.lpFile=steamPath;launch.lpParameters=params.c_str();launch.nShow=SW_SHOWNORMAL;
+        if(!ShellExecuteExW(&launch)){fprintf(stderr,"Steam launch failed %lu\n",GetLastError());return 6;}
+        if(launch.hProcess)CloseHandle(launch.hProcess);
+        printf("Requested Amerzone through Steam (App ID 2429190).\n");fflush(stdout);
+        for(int attempt=0;attempt<1200&&!process.hProcess;++attempt){
+            auto pid=FindGameProcess(game);if(pid)process.hProcess=OpenProcess(PROCESS_CREATE_THREAD|PROCESS_QUERY_INFORMATION|PROCESS_VM_OPERATION|PROCESS_VM_READ|PROCESS_VM_WRITE|SYNCHRONIZE,FALSE,pid);
+            if(!process.hProcess)Sleep(100);
+        }
+        if(!process.hProcess){fprintf(stderr,"Amerzone did not start through Steam within 120 seconds\n");return 6;}
+        process.dwProcessId=GetProcessId(process.hProcess);
+    }
     std::ofstream(dll.parent_path()/L"AmerzoneVR.pid")<<process.dwProcessId;
     printf("Amerzone PID %lu\n",process.dwProcessId);fflush(stdout);
     bool ready=false;for(int attempt=0;attempt<600&&!ready;++attempt){
@@ -77,4 +107,3 @@ int wmain(int argc,wchar_t** argv){
     if(loaded&&!attach){printf("Keeping the game session alive. Close Amerzone normally when finished.\n");fflush(stdout);WaitForSingleObject(process.hProcess,INFINITE);DWORD exitCode{};GetExitCodeProcess(process.hProcess,&exitCode);printf("Amerzone exit code=%lu\n",exitCode);}
     if(process.hThread)CloseHandle(process.hThread);CloseHandle(process.hProcess);return loaded?0:7;
 }
-
