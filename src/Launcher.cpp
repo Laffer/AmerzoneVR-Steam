@@ -2,7 +2,6 @@
 #include <tlhelp32.h>
 #include <shellapi.h>
 #include <d3d11.h>
-#include <dxgi1_2.h>
 #include <bcrypt.h>
 #include <filesystem>
 #include <fstream>
@@ -44,10 +43,8 @@ static bool Probe(const std::filesystem::path& output){
     DXGI_SWAP_CHAIN_DESC desc{};desc.BufferDesc.Width=32;desc.BufferDesc.Height=32;desc.BufferDesc.Format=DXGI_FORMAT_R8G8B8A8_UNORM;desc.SampleDesc.Count=1;desc.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;desc.BufferCount=1;desc.OutputWindow=window;desc.Windowed=TRUE;desc.SwapEffect=DXGI_SWAP_EFFECT_DISCARD;
     IDXGISwapChain* swap{};ID3D11Device* device{};ID3D11DeviceContext* context{};bool ok=false;
     if(SUCCEEDED(D3D11CreateDeviceAndSwapChain(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,nullptr,0,D3D11_SDK_VERSION,&desc,&swap,&device,nullptr,&context))){
-        auto dxgi=GetModuleHandleW(L"dxgi.dll");auto target=(*(uintptr_t**)swap)[8];HMODULE owner{};GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)target,&owner);
-        uintptr_t present1Rva{};IDXGISwapChain1* swap1{};
-        if(dxgi&&SUCCEEDED(swap->QueryInterface(__uuidof(IDXGISwapChain1),(void**)&swap1))){auto target1=(*(uintptr_t**)swap1)[22];HMODULE owner1{};GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)target1,&owner1);if(owner1==dxgi)present1Rva=target1-(uintptr_t)dxgi;swap1->Release();}
-        if(owner==dxgi){auto dos=(IMAGE_DOS_HEADER*)owner;auto nt=(IMAGE_NT_HEADERS*)((char*)owner+dos->e_lfanew);std::ofstream f(output);f<<std::hex<<(target-(uintptr_t)owner)<<" "<<present1Rva<<" "<<nt->FileHeader.TimeDateStamp<<" "<<nt->OptionalHeader.SizeOfImage<<"\n";ok=f.good();}
+        auto target=(*(uintptr_t**)swap)[8];HMODULE owner{};GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)target,&owner);
+        if(owner==GetModuleHandleW(L"dxgi.dll")){auto dos=(IMAGE_DOS_HEADER*)owner;auto nt=(IMAGE_NT_HEADERS*)((char*)owner+dos->e_lfanew);std::ofstream f(output);f<<std::hex<<(target-(uintptr_t)owner)<<" "<<nt->FileHeader.TimeDateStamp<<" "<<nt->OptionalHeader.SizeOfImage<<"\n";ok=f.good();}
         swap->Release();context->Release();device->Release();
     }DestroyWindow(window);UnregisterClassW(wc.lpszClassName,wc.hInstance);return ok;
 }
