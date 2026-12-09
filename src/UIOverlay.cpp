@@ -10,6 +10,8 @@
 namespace ui {namespace {
 struct Capture {void* texture{};void* prepare{};void* restore{};void* backIdentifier{};ID3D11Texture2D* native{};uisizing::Size size{};uisizing::Rect restoreRect{};std::vector<uint32_t> roots;};
 Capture current;
+void* emitWorldGeometry{};
+bool worldGeometryChecked{},worldGeometryAvailable{},worldGeometryRequested=true,worldGeometryReported{};
 void* setup{};void* execute{};void* draw{};void* submit{};void* screenWidth{};void* screenHeight{};
 void* textureClass{};void* bufferClass{};void* identifierClass{};void* textureCtor{};void* bufferCtor{};void* setTarget{};void* clearTarget{};void* setViewport{};void* targetCtor{};void* backCtor{};void* destroy{};
 bool attempted{},available{},configured{},followNative=true,captured{};uisizing::Size legacy{1280,720};unsigned generation{};
@@ -51,6 +53,38 @@ bool Create(Capture& capture,uisizing::Size size,uisizing::Rect restoreRect){
     void* bind[]={il::object_unbox(target)};void* clearArgs[]={&yes,&yes,&color,&farDepth};void* viewportArgs[]={&rect};
     bool ok=Invoke(setTarget,capture.prepare,bind)&&Invoke(clearTarget,capture.prepare,clearArgs)&&Invoke(setViewport,capture.prepare,viewportArgs)&&RestoreCommands(capture,restoreRect);if(ok)capture.size=size;return ok;
 }
+}
+void PrepareWorldGeometry(void* leftCamera,void* rightCamera){
+    if(!leftCamera||!rightCamera||leftCamera==rightCamera)return;
+    if(!worldGeometryChecked){
+        worldGeometryChecked=true;
+        auto ini=modulePath.parent_path()/L"AmerzoneVR.ini";
+        worldGeometryRequested=GetPrivateProfileIntW(L"UI",L"WorldSpaceGeometry",1,ini.c_str())!=0;
+        emitWorldGeometry=il::Exact("UnityEngine.Rendering","ScriptableRenderContext","EmitGeometryForCamera",{"UnityEngine.Camera"});
+        worldGeometryAvailable=emitWorldGeometry&&il::Pointer(emitWorldGeometry)
+            &&il::Type(il::method_get_return_type(emitWorldGeometry))=="System.Void"
+            &&(il::method_get_flags(emitWorldGeometry,nullptr)&0x10)!=0;
+        Log("World-space UI geometry requested=%d available=%d method=%p (UI.WorldSpaceGeometry; manually rendered eye cameras)",worldGeometryRequested,worldGeometryAvailable,emitWorldGeometry);
+    }
+    if(!worldGeometryRequested||!worldGeometryAvailable)return;
+    // The disabled manual Game cameras do not receive the normal player-loop
+    // UI emission. HDRP only emits it itself for Reflection/Preview cameras.
+    // Emit before HDRP obtains culling parameters/renderer lists so world-space
+    // computer screens remain real scene geometry at their authored depth.
+    // Do not change any Canvas, its event camera, transform, shader or UI plane.
+    const bool priorFailure=il::failed;
+    bool leftOkay{},rightOkay{};
+    void* leftArgs[]{leftCamera};void* rightArgs[]{rightCamera};
+    il::Invoke(emitWorldGeometry,nullptr,leftArgs,&leftOkay);
+    il::Invoke(emitWorldGeometry,nullptr,rightArgs,&rightOkay);
+    il::failed=priorFailure;
+    if(!leftOkay||!rightOkay){
+        worldGeometryAvailable=false;
+        Log("World-space UI emission unavailable after invocation failure left=%d right=%d; legacy rendering retained",leftOkay,rightOkay);
+    }else if(!worldGeometryReported){
+        worldGeometryReported=true;
+        Log("World-space UI geometry emitted before HDRP culling for both eyes left=%p right=%p",leftCamera,rightCamera);
+    }
 }
 bool ToggleViewportCorrection(){Configure();followNative=!followNative;Log("F7 UI native viewport correction=%d",followNative);return followNative;}
 bool ToggleInteractionDepth(){Configure();return uidepth::Toggle();}

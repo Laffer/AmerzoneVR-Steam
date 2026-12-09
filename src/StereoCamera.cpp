@@ -215,6 +215,7 @@ void Render(void* pipeline,void* context,void* cameras,void* info){
         auto projection=Projection(f.angleLeft,f.angleRight,f.angleUp,f.angleDown,nearZ,farZ);SetValue(eye.camera,"set_projectionMatrix","UnityEngine.Matrix4x4",&projection);void* add[]={eye.camera};ListCall(eyeList,"Add",1,add);
     }
     if(il::failed){enabled=false;Log("Stereo disabled after camera setup invocation failure");originalRender(pipeline,context,cameras,info);return;}
+    ui::PrepareWorldGeometry(eyes[0].camera,eyes[1].camera);
     ResetEyeHistories();
     bool prepared=false;
     if(shadowAvailable&&sharedShadows&&shadowCamera){auto common=stereocull::Build(gamePositions,gameRotations,fovs,nearZ,farZ);if(common.valid){
