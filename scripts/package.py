@@ -35,7 +35,7 @@ def private_debug_filename(data):
     return bytes(result)
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--binary-dir',required=True,type=Path)
-    parser.add_argument('--version',default='0.1.0');parser.add_argument('--output-dir',type=Path)
+    parser.add_argument('--version',default='0.1.1');parser.add_argument('--output-dir',type=Path)
     args=parser.parse_args();project=Path(__file__).resolve().parents[1]
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?',args.version):raise ValueError('Invalid version.')
     output=(args.output_dir or project/'dist').resolve();output.mkdir(parents=True,exist_ok=True)

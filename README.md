@@ -8,9 +8,11 @@ A Windows OpenXR mod for **Amerzone - The Explorer's Legacy** (2025 remake). Bot
 - FPS, frame interval and separate CPU/GPU render times while the settings panel is open.
 - Optional DLSS presets, fog removal and rendering optimizations.
 
+**v0.1.1 fixes the missing old-computer display in stereo VR**, including the plane-computer puzzle. World-space UI geometry is now prepared for both eye cameras before scene culling. The fix is enabled for existing INIs as well as fresh installs.
+
 ## Download and start
 
-1. Download **AmerzoneVR-0.1.0-win64.zip** from [Releases](https://github.com/farmerarmor/AmerzoneVR/releases) and extract the complete folder to a writable location. Allow about 2 GB free space.
+1. Download **AmerzoneVR-0.1.1-win64.zip** from [Releases](https://github.com/farmerarmor/AmerzoneVR/releases) and extract the complete folder to a writable location. Allow about 2 GB free space.
 2. Connect your headset and start its OpenXR runtime. Install the [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170) if needed.
 3. Close Amerzone. Run **Launch Amerzone VR.cmd** and enter the path to `Amerzone.exe` or the game folder. You can also drag the executable onto the script.
 4. First-time setup downloads a portable helper and generates walking data from your installed game. This needs internet access and can take several minutes. Completed chapters are retained if setup is interrupted. Later launches reuse the data.
@@ -50,6 +52,8 @@ The panel exposes the game's individual Low/Medium/High graphics differences, re
 
 Fresh installs create `AmerzoneVR.ini` from `AmerzoneVR.default.ini`. Existing settings are preserved. DLSS starts OFF; on some hardware/scenes its reconstruction cost outweighs the reduced scene rendering. NVIDIA RTX hardware is required for DLSS.
 
+World-space computer UI uses `[UI] WorldSpaceGeometry=1`, which is also the default when the key is absent from an older INI. Set it to `0` and restart only if you need to compare the previous rendering behavior. F3 also provides a virtual-screen workaround for the affected computer in v0.1.0.
+
 Depth of field and the other listed post effects, decals and the selected 2D fog/mist family are disabled initially. They remain optional through the panel or INI. Retained eye history and the accepted CPU reuse features start ON. These optimizations can have visual tradeoffs in some scenes; choose the appearance you prefer.
 
 The panel's CPU value covers the main-thread render calls after XR waiting. GPU timing covers native rendering and delivery copies before presentation. FPS counts submitted app frames. These are app-render measurements with different boundaries from ODT/compositor timings.
@@ -58,7 +62,7 @@ The panel's CPU value covers the main-thread render calls after XR waiting. GPU 
 
 This is an early release. Some walking paths can still snag or lack useful surfaces; held Ctrl provides a momentary bypass, and F9 returns to the authored node. Authored interactions and area transitions can still have edge cases. Turning-related frame dips are not fully resolved.
 
-For updates, extract the new ZIP over the mod folder while the game is closed; the package provides a default template rather than overwriting your personal INI. Setup reuses matching walking files. To remove the mod, close the game and delete the extracted mod folder.
+For updates, close the game and copy the contents of the new archive's `AmerzoneVR-0.1.1` folder into your existing mod folder, replacing the supplied files. The package provides a default template rather than overwriting your personal INI. Setup reuses matching walking files. For an existing v0.1.0 installation, replacing only `AmerzoneVR.dll` also applies this computer-screen fix. To remove the mod, close the game and delete the extracted mod folder.
 
 ## Build from source
 
