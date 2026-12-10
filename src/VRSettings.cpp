@@ -46,6 +46,15 @@ template<class T,size_t N>T Bind(HMODULE module,uintptr_t rva,const uint8_t(&pre
        !(memory.Protect&(PAGE_EXECUTE|PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE))||memcmp(address,prefix,N))return nullptr;
     return reinterpret_cast<T>(address);
 }
+void* ExactNativeMethod(HMODULE module,void* method){
+    if(!module||!method)return nullptr;
+    auto address=il::Pointer(method);MEMORY_BASIC_INFORMATION memory{};
+    if(!address||!VirtualQuery(address,&memory,sizeof(memory))||memory.AllocationBase!=module)return nullptr;
+    const DWORD protection=memory.Protect&0xff;
+    if(protection!=PAGE_EXECUTE&&protection!=PAGE_EXECUTE_READ&&
+       protection!=PAGE_EXECUTE_READWRITE&&protection!=PAGE_EXECUTE_WRITECOPY)return nullptr;
+    return address;
+}
 void PublishView(){
     View v;v.open=opened;v.dirty=!(draft==applied);v.revision=++revision;v.category=category;
     v.categoryName=Categories[category];v.status=status;
@@ -60,7 +69,7 @@ bool Alive(void* object){
     // Both callers keep a GC root; this avoids boxed liveness queries per frame.
     if(!object)return false;uintptr_t native{};std::memcpy(&native,static_cast<uint8_t*>(object)+sizeof(il::Object),sizeof(native));return native!=0;
 }
-bool Focused(){DWORD pid{};GetWindowThreadProcessId(GetForegroundWindow(),&pid);return pid==GetCurrentProcessId()&&xr::InputFocused();}
+bool Focused(){return xr::InputFocused();}
 bool InputToken(bool active){
     if(token&&!Alive(token)){if(tokenRoot)il::gchandle_free(tokenRoot);tokenRoot=0;token=nullptr;}
     if(!token){auto cls=il::Class("UnityEngine","GameObject");auto ctor=il::Exact(cls,".ctor",{"System.String"});
@@ -114,15 +123,16 @@ void PollInput(){
         held.fill(false);padHeld=0;return;
     }
     XINPUT_STATE pad{};bool connected=false;
-    if(opened||releasePending)for(DWORD i=0;i<4&&!connected;++i)connected=XInputGetState(i,&pad)==ERROR_SUCCESS;
+    for(DWORD i=0;i<4&&!connected;++i)connected=XInputGetState(i,&pad)==ERROR_SUCCESS;
     const bool home=Key(VK_HOME)&&!(GetAsyncKeyState(VK_CONTROL)&0x8000)&&!(GetAsyncKeyState(VK_MENU)&0x8000)&&!(GetAsyncKeyState(VK_SHIFT)&0x8000);
-    if(home){
+    const WORD buttons=connected?pad.Gamepad.wButtons:0;
+    const bool menuButton=Pad(buttons,XINPUT_GAMEPAD_START);
+    if(home||menuButton){
         if(opened)Close();else if(!blocked){
             if(InputToken(false)){blocked=true;opened=true;releasePending=false;menuArmed=false;SyncRuntime();draft=applied;status="Edit settings, then press Enter or A to apply.";PublishView();}
             else Log("VR menu refused to open because its input blocker was unavailable");
         }
     }
-    const WORD buttons=connected?pad.Gamepad.wButtons:0;
     if(opened&&!menuArmed){menuArmed=ReadyToRelease(pad,connected);padHeld=buttons;return;}
     if(opened&&!home){
         if(Key(VK_ESCAPE)||Pad(buttons,XINPUT_GAMEPAD_B)){Close();}
@@ -262,8 +272,8 @@ int Choice(int index){return index>=0&&index<Count?applied.values[index]:-1;}
 }
 bool Install(){
     ini=modulePath.parent_path()/L"AmerzoneVR.ini";
-    if(!GetPrivateProfileIntW(L"VRSettings",L"Enabled",1,ini.c_str()))return false;
-    if(!graphics72::InitializeReflection())return false;
+    if(!GetPrivateProfileIntW(L"VRSettings",L"Enabled",1,ini.c_str())){Log("VR settings menu unavailable: disabled in AmerzoneVR.ini");return false;}
+    if(!graphics72::InitializeReflection()){Log("VR settings menu unavailable: HDRP reflection initialization failed");return false;}
     assetClass=il::Class("UnityEngine.Rendering.HighDefinition","HDRenderPipelineAsset");
     instantiate=il::Exact("UnityEngine","Object","Instantiate",{"UnityEngine.Object"});destroy=il::Exact("UnityEngine","Object","Destroy",{"UnityEngine.Object"});
     setPipeline=il::Exact("UnityEngine","QualitySettings","set_renderPipeline",{"UnityEngine.Rendering.RenderPipelineAsset"});
@@ -275,19 +285,26 @@ bool Install(){
     auto native=GetModuleHandleW(L"UnityPlayer.dll");using namespace nativequality72;
     getMip=Bind<decltype(getMip)>(native,GetMipRva,GetMipPrefix);setMip=Bind<decltype(setMip)>(native,SetMipRva,SetMipPrefix);
     getAniso=Bind<decltype(getAniso)>(native,GetAnisoRva,GetAnisoPrefix);setAniso=Bind<decltype(setAniso)>(native,SetAnisoRva,SetAnisoPrefix);
+    auto gameAssembly=GetModuleHandleW(L"GameAssembly.dll");
     auto method=il::Exact("UnityEngine.Rendering","RenderPipelineManager","DoRenderLoop_Internal",{"UnityEngine.Rendering.RenderPipelineAsset","System.IntPtr","UnityEngine.Object"});
-    auto address=Bind<void*>(GetModuleHandleW(L"GameAssembly.dll"),RenderLoopRva,RenderLoopPrefix);
+    auto address=ExactNativeMethod(gameAssembly,method);
     auto pointerType=il::Class("System","IntPtr");uint32_t alignment{};
     auto switchMethod=il::Exact("UnityEngine","QualitySettings","SetQualityLevel",{"System.Int32","System.Boolean"});
-    auto switchAddress=Bind<void*>(GetModuleHandleW(L"GameAssembly.dll"),QualitySwitchRva,QualitySwitchPrefix);
-    if(!assetClass||!instantiate||!destroy||!setPipeline||!getPipeline||!findAll||!inputType||!setInput||!address||address!=il::Pointer(method)||
+    auto switchAddress=ExactNativeMethod(gameAssembly,switchMethod);
+    if(!assetClass||!instantiate||!destroy||!setPipeline||!getPipeline||!findAll||!inputType||!setInput||!address||
         !pointerType||il::class_value_size(pointerType,&alignment)!=sizeof(uintptr_t)||
         il::Type(il::method_get_return_type(method))!="System.Void"||!(il::method_get_flags(method,nullptr)&0x10)||
-        !switchAddress||switchAddress!=il::Pointer(switchMethod)||il::Type(il::method_get_return_type(switchMethod))!="System.Void"||!(il::method_get_flags(switchMethod,nullptr)&0x10))return false;
+        !switchAddress||il::Type(il::method_get_return_type(switchMethod))!="System.Void"||!(il::method_get_flags(switchMethod,nullptr)&0x10)){
+        Log("VR settings menu unavailable: binding check failed asset=%d instantiate=%d destroy=%d setPipeline=%d getPipeline=%d findAll=%d inputType=%d setInput=%d renderMethod=%d renderTarget=%d pointerType=%d qualityMethod=%d qualityTarget=%d",
+            assetClass!=nullptr,instantiate!=nullptr,destroy!=nullptr,setPipeline!=nullptr,getPipeline!=nullptr,findAll!=nullptr,inputType!=nullptr,setInput!=nullptr,method!=nullptr,address!=nullptr,pointerType!=nullptr,switchMethod!=nullptr,switchAddress!=nullptr);
+        return false;
+    }
     const bool volume=graphics72::InstallVolumeOverrides(&Choice);volumeAvailable=volume;
-    if(MH_CreateHook(address,&Loop,reinterpret_cast<void**>(&originalLoop))!=MH_OK||
-        MH_CreateHook(switchAddress,&ChangeQuality,reinterpret_cast<void**>(&originalQualitySwitch))!=MH_OK)return false;
-    MH_QueueEnableHook(address);MH_QueueEnableHook(switchAddress);if(MH_ApplyQueued()!=MH_OK)return false;
+    const auto renderHook=MH_CreateHook(address,&Loop,reinterpret_cast<void**>(&originalLoop));
+    if(renderHook!=MH_OK){Log("VR settings menu unavailable: render-loop hook creation failed status=%d",renderHook);return false;}
+    const auto qualityHook=MH_CreateHook(switchAddress,&ChangeQuality,reinterpret_cast<void**>(&originalQualitySwitch));
+    if(qualityHook!=MH_OK){MH_RemoveHook(address);Log("VR settings menu unavailable: quality hook creation failed status=%d",qualityHook);return false;}
+    MH_QueueEnableHook(address);MH_QueueEnableHook(switchAddress);if(MH_ApplyQueued()!=MH_OK){Log("VR settings menu unavailable: hook activation failed");return false;}
     Log("VR settings render-loop hook installed; mip/aniso=%d/%d volume=%d",getMip&&setMip,getAniso&&setAniso,volume);return true;
 }
 bool Open(){return visible.load(std::memory_order_acquire);}

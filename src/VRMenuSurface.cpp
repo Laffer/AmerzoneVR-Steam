@@ -50,7 +50,7 @@ bool VRMenuSurface::Draw(const vrsettings::View& view){
     Text(dc,smallFont,"Up / Down: select     Left / Right: change",{37,851,660,884},grey);
     Text(dc,smallFont,view.category==8?"Hold Ctrl + walk: pass through obstacles":"Tab / shoulder: category    R: reset graphics",{37,889,660,923},grey);
     Fill(dc,{685,850,985,891},RGB(40,100,95));Text(dc,value,"Enter / A: Apply",{693,850,977,891},white,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-    Text(dc,smallFont,"Home / Esc / B: close",{685,895,985,927},grey,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+    Text(dc,smallFont,"Home / Start opens menu; Esc / B closes",{665,895,1000,927},grey,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
     GdiFlush();auto data=static_cast<uint8_t*>(pixels);for(size_t i=3;i<size_t(Width)*Height*4;i+=4)data[i]=255;
     return true;
 }

@@ -11,7 +11,7 @@ FILES=(
     'vendor/dlss/LICENSE.txt','vendor/dlss/provenance.json',
     'vendor/python-wheels/tpk_ar-0.2.4-py3-none-any.whl','vendor/python-wheels/tpk_ar-LICENSE.txt','vendor/python-wheels/provenance.json',
 )
-BINARIES=('AmerzoneVR.dll','AmerzoneVRLauncher.exe','nvngx_dlss.dll')
+BINARIES=('AmerzoneVR.dll','AmerzoneVRLauncher.exe','AmerzoneVRControl.exe','nvngx_dlss.dll')
 def sha(data):return hashlib.sha256(data).hexdigest()
 def private_debug_filename(data):
     """Normalize only the mod's unsigned PE CodeView debug filename."""
@@ -43,7 +43,7 @@ def main():
     if archive.exists():raise FileExistsError('Archive already exists: '+str(archive))
     payload={name:(project/name).read_bytes() for name in FILES}
     for name in BINARIES:
-        data=(args.binary_dir/name).read_bytes();payload[name]=private_debug_filename(data) if name!='nvngx_dlss.dll' else data
+        data=(args.binary_dir/name).read_bytes();payload[name]=private_debug_filename(data) if name in ('AmerzoneVR.dll','AmerzoneVRLauncher.exe') else data
     for name,data in payload.items():
         if name!='nvngx_dlss.dll':
             if re.search(rb'[A-Za-z]:[\\/](?:Users[\\/]|MODY VR[\\/])',data):raise ValueError('Private path in '+name)

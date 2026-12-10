@@ -190,7 +190,7 @@ bool Sweep(Vec3 start,float radius,Vec3 direction,float distance,Hit& hit){
         sceneGeometry.Geometry().Sweep(start, radius, direction, nativeLimit, hit)) return true;
     return found;
 }
-void Report(bool allowed,int mode){if(GetTickCount64()<reportAt)return;reportAt=GetTickCount64()+5000;Log("Locomotion enabled=%d allowed=%d mode=%d floorReady=%d eyeHeight=%.4f offset=(%.4f %.4f %.4f) outputCalls=%u moveFrames=%u blockedFrames=%u stickSuppressed=%u ctrlBypassFrames=%u",enabled,allowed,mode,groundReady,eyeHeight,offset.x,offset.y,offset.z,outputCalls,moveFrames,blockedFrames,suppressedReads,bypassFrames);outputCalls=moveFrames=blockedFrames=suppressedReads=bypassFrames=0;}
+void Report(bool allowed,int mode,bool xrFocused=false,bool foreground=false,bool eligible=false){if(GetTickCount64()<reportAt)return;reportAt=GetTickCount64()+5000;Log("Locomotion enabled=%d allowed=%d mode=%d xrFocused=%d foreground=%d eligible=%d manualMenu=%d stereo=%d floorReady=%d eyeHeight=%.4f offset=(%.4f %.4f %.4f) outputCalls=%u moveFrames=%u blockedFrames=%u stickSuppressed=%u ctrlBypassFrames=%u",enabled,allowed,mode,xrFocused,foreground,eligible,manualMenu,stereoEnabled,groundReady,eyeHeight,offset.x,offset.y,offset.z,outputCalls,moveFrames,blockedFrames,suppressedReads,bypassFrames);outputCalls=moveFrames=blockedFrames=suppressedReads=bypassFrames=0;}
 bool ClearContextPath(Vec3 from, Vec3 to) {
     const auto delta = to - from;
     const float distance = gameplaymath::Length(delta);
@@ -222,7 +222,7 @@ void Push(void* brain,void* state,void* info){
     if(box!=lastBox){++cameraEpoch;if(boxRoot)il::gchandle_free(boxRoot);lastBox=box;boxRoot=box?il::gchandle_new(box,false):0;sceneGeometry.Select(WalkingScene(box));collisionFilter.SelectScene(sceneGeometry.Requested());Log("Walking chapter selected scene=%s ready=%d",sceneGeometry.Requested().c_str(),sceneGeometry.Ready());zoomState={};if(!carried)Reset("native camera/scene changed");}
     rotation=Mul(rotationBias,rotation);
     if (carried && walkingcontext::Waiting()) {
-        consumeStick=stereoEnabled&&!manualMenu&&Foreground()&&xr::InputFocused();
+        consumeStick=stereoEnabled&&!manualMenu&&xr::InputFocused();
         if(!consumeStick)inputGate.armed=false;
         ApplyWalkTransform(transform,base,rotation);
         Report(false,mode);il::failed=priorFailure;return;
@@ -230,7 +230,10 @@ void Push(void* brain,void* state,void* info){
     if(!gameplaymath::Finite(base)||!nativeContext){consumeStick=false;inputGate.armed=false;Report(false,mode);il::failed=priorFailure;return;}
     uint64_t frame=(uint32_t)il::Value<int>(il::Invoke(frameCount));bool newFrame=frame!=lastFrame;
     if(newFrame){lastFrame=frame;++outputCalls;if(!carried&&baseValid&&gameplaymath::Length(base-lastBase)>worldScale){Reset("authored camera moved");rotation=il::Value<Quat>(il::Call(transform,"get_rotation"));}lastBase=base;baseValid=true;if(resetRequested){resetRequested=false;Reset("F9 return to authored position");rotation=il::Value<Quat>(il::Call(transform,"get_rotation"));lastBase=base;baseValid=true;}}
-    bool allowed=enabled&&stereoEnabled&&!manualMenu&&xr::InputFocused()&&Foreground()&&Eligible(box,brain);
+    // XR focus is authoritative for controller input. A VR runtime overlay can
+    // take Windows foreground while the game session remains focused.
+    const bool xrFocused=xr::InputFocused(),foreground=Foreground(),eligible=Eligible(box,brain);
+    bool allowed=enabled&&stereoEnabled&&!manualMenu&&xrFocused&&eligible;
     consumeStick=allowed;
     bool movedThisFrame = false;
     if(newFrame){
@@ -277,7 +280,7 @@ void Push(void* brain,void* state,void* info){
     }
     if(!il::failed&&(gameplaymath::Length(offset)>.000001f||std::abs(rotationBias.w-1.f)>.000001f))ApplyWalkTransform(transform,base,rotation);
     if(il::failed){consumeStick=false;enabled=false;Log("Locomotion disabled after optional gameplay API failure");}
-    Report(allowed,mode);il::failed=priorFailure;
+    Report(allowed,mode,xrFocused,foreground,eligible);il::failed=priorFailure;
 }
 bool Type(void* field,const char* type){return field&&il::Type(il::field_get_type(field))==type;}
 }

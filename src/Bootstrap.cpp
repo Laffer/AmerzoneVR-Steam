@@ -43,5 +43,17 @@ static DWORD WINAPI Worker(void*) {
     il::thread_detach(thread);return installed?0:1;
 }
 BOOL WINAPI DllMain(HINSTANCE h,DWORD reason,LPVOID){
-    if(reason==DLL_PROCESS_ATTACH){DisableThreadLibraryCalls(h);wchar_t path[32768];GetModuleFileNameW(h,path,32768);modulePath=path;auto thread=CreateThread(nullptr,0,Worker,nullptr,0,nullptr);if(thread)CloseHandle(thread);}return TRUE;
+    if(reason==DLL_PROCESS_ATTACH){
+        DisableThreadLibraryCalls(h);
+        // Avoid a 64 KiB stack frame while the loader is attaching this DLL.
+        // The game can load it with very little stack remaining, which made
+        // the local 32,768-character buffer overflow in __chkstk.
+        static wchar_t path[32768];
+        constexpr DWORD capacity=static_cast<DWORD>(sizeof(path)/sizeof(path[0]));
+        const DWORD length=GetModuleFileNameW(h,path,capacity);
+        if(!length||length>=capacity)return TRUE;
+        modulePath=std::wstring(path,length);
+        auto thread=CreateThread(nullptr,0,Worker,nullptr,0,nullptr);if(thread)CloseHandle(thread);
+    }
+    return TRUE;
 }
